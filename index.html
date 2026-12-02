@@ -23,7 +23,7 @@ footer{font-size:12px;color:#82747d;padding:25px 3px;text-align:center}.empty{te
 <body>
 <header><h1>🐴 Min Schleich-samling</h1><p>Alle hestefigurer og Pegasus – huk av dem du har!</p></header>
 <main class="wrap">
-<section class="stats"><div class="stat"><b id="owned">0</b><span>Jeg har</span></div><div class="stat"><b id="total">0</b><span>Figurer i listen</span></div><div class="stat"><b id="percent">0%</b><span>Samlingen min</span></div></section>
+<section class="stats"><div class="stat"><b id="owned">0</b><span>Jeg har</span></div><div class="stat"><b id="total">268</b><span>Figurer i listen</span></div><div class="stat"><b id="percent">0%</b><span>Samlingen min</span></div></section>
 <div class="progress"><div id="bar"></div></div>
 <div class="tools"><input id="search" placeholder="🔎 Søk på navn eller nummer"><select id="era"><option value="">Alle figurer</option><option value="Hest">Hester</option><option value="Pegasus">Pegasus</option><option value="Hest med rytter">Hest med rytter</option><option value="Utstyr og sett">Biler, staller og utstyr</option></select></div>
 <div class="filters"><button class="active" data-filter="all">Alle</button><button data-filter="owned">❤️ Mine hester</button><button data-filter="missing">Ønskeliste</button></div>
@@ -397,4 +397,41 @@ const $=id=>document.getElementById(id);
 function render(){const q=$('search').value.toLowerCase().trim(),era=$('era').value;const list=horses.filter(h=>(!q||(h[0]+' '+h[1]).toLowerCase().includes(q))&&(!era||h[3]===era)&&(filter==='all'||(filter==='owned'?owned.has(h[0]):!owned.has(h[0]))));$('grid').innerHTML=list.map(h=>'<article class="horse '+(owned.has(h[0])?'owned':'')+'"><div class="photo">'+(h[4]?'<img loading="lazy" src="'+h[4]+'" alt="'+h[1]+'" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"><span class="placeholder" style="display:none">🐎</span>':'<span class="placeholder">🐎</span>')+'</div><div class="info"><div class="name">'+h[1]+'</div><div class="number">Nr. '+h[0]+'</div><div class="year">Utgitt '+h[2]+'</div><label class="own"><input type="checkbox" data-id="'+h[0]+'" '+(owned.has(h[0])?'checked':'')+'> Jeg har denne!</label></div></article>').join('')||'<div class="empty">Ingen hester funnet 🐴</div>';const n=owned.size,p=Math.round(n/horses.length*100);$('owned').textContent=n;$('total').textContent=horses.length;$('percent').textContent=p+'%';$('bar').style.width=p+'%';}
 $('grid').addEventListener('change',e=>{if(e.target.matches('input[type=checkbox]')){const id=e.target.dataset.id;e.target.checked?owned.add(id):owned.delete(id);try{localStorage.setItem(key,JSON.stringify([...owned]));}catch(err){alert('Nettleseren klarte ikke å lagre avkryssingen. Kontroller lagringstillatelser.');}render();}});
 $('search').addEventListener('input',render);$('era').addEventListener('change',render);document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('active',x===b));render()}));render();
-</script></body></html>
+</script>
+<script>
+(function(){
+  const storageKey='schleichCollection_owned';
+  const legacyKeys=['schleichCollection_current_v4','schleichCollection_current_v5','schleichCollection_current_v6','schleichCollection_current_v7','schleichCollection_current_v8','schleichCollection_current_v9','schleichCollection_current_v10'];
+  const boxes=Array.from(document.querySelectorAll('#grid input[type="checkbox"][data-id]'));
+  const owned=new Set();
+  try {
+    for (const key of [...legacyKeys,storageKey]) {
+      const saved=JSON.parse(localStorage.getItem(key)||'[]');
+      if(Array.isArray(saved)) saved.forEach(id=>owned.add(String(id)));
+    }
+  } catch(e) {}
+  boxes.forEach(box=>{box.checked=owned.has(box.dataset.id);box.closest('.horse')?.classList.toggle('owned',box.checked);});
+  function update(){
+    const n=boxes.filter(box=>box.checked).length;
+    const total=boxes.length;
+    const ownedEl=document.getElementById('owned');
+    const totalEl=document.getElementById('total');
+    const percentEl=document.getElementById('percent');
+    const bar=document.getElementById('bar');
+    if(ownedEl) ownedEl.textContent=n;
+    if(totalEl) totalEl.textContent=total;
+    if(percentEl) percentEl.textContent=(total?Math.round(n/total*100):0)+'%';
+    if(bar) bar.style.width=(total?n/total*100:0)+'%';
+  }
+  document.getElementById('grid')?.addEventListener('change',function(e){
+    const box=e.target;
+    if(!box.matches('input[type="checkbox"][data-id]')) return;
+    box.closest('.horse')?.classList.toggle('owned',box.checked);
+    const current=boxes.filter(x=>x.checked).map(x=>x.dataset.id);
+    try { localStorage.setItem(storageKey,JSON.stringify(current)); } catch(e) {}
+    update();
+  });
+  update();
+})();
+</script>
+</body></html>
